@@ -25,7 +25,7 @@ function savedSettings(): AppSettings {
   return saved;
 }
 
-function mountOnboarding(onFinish: (next: AppSettings) => void) {
+function mountOnboarding(onFinish: (next: AppSettings) => void, onDismiss?: () => void) {
   const target = document.createElement('div');
   document.body.appendChild(target);
   // The onboarding window mounts with the defaults; the saved settings arrive later.
@@ -34,6 +34,7 @@ function mountOnboarding(onFinish: (next: AppSettings) => void) {
     stealth: { captureExcluded: true, nonActivating: true, layeredStripped: true, summary: 'ok' },
     skipLoader: true,
     onFinish,
+    onDismiss,
   });
   const instance = mount(Onboarding, { target, props });
   flushSync();
@@ -73,6 +74,26 @@ describe('Onboarding keeps the saved settings', () => {
 
     const finished = onFinish.mock.calls[0][0] as AppSettings;
     expect(finished.routes.filter((r) => r.enabled).map((r) => r.provider)).toEqual(['ollama']);
+
+    unmount(instance);
+    target.remove();
+  });
+
+  it('closes with the X button or Escape through onDismiss, not onFinish', () => {
+    const onFinish = vi.fn();
+    const onDismiss = vi.fn();
+    const { target, instance } = mountOnboarding(onFinish, onDismiss);
+
+    const close = target.querySelector('button[aria-label="Close setup"]') as HTMLButtonElement;
+    expect(close).not.toBeNull();
+    close.click();
+    flushSync();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    flushSync();
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(onFinish).not.toHaveBeenCalled();
 
     unmount(instance);
     target.remove();

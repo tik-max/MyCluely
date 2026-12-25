@@ -113,6 +113,7 @@
   let followUpInput = $state<HTMLInputElement | null>(null);
   let scrollContainer = $state<HTMLDivElement | null>(null);
   let lastDictatedId = '';
+  let lastSeenTranscriptId = untrack(() => liveTranscript?.id ?? '');
   let lastSnippetCount = 0;
   let lastFocusTick = 0;
   let lastPanicTick = 0;
@@ -220,6 +221,19 @@
     const spoken = line.text.trim();
     if (!spoken) return;
     followUp = followUp.trim() ? `${followUp.trim()} ${spoken}` : spoken;
+  });
+
+  // In Computer Speaker Only mode, send each new final speaker sentence to AI without a click.
+  $effect(() => {
+    const line = liveTranscript;
+    if (!line || line.id === lastSeenTranscriptId) return;
+    lastSeenTranscriptId = line.id;
+    if (!listening || aiBlockedReason) return;
+    if (!settings.autoAnswerSpeaker || settings.audioSourceMode !== 'loopback') return;
+    if (!line.isFinal || line.speaker !== 'interviewer') return;
+    const spoken = line.text.trim();
+    if (!spoken) return;
+    onSolveTranscript(spoken);
   });
 
   // Auto-scroll conversation thread as answers arrive or stream.

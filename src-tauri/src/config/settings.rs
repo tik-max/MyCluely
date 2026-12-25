@@ -76,6 +76,9 @@ pub struct AppSettings {
     pub coding_language: String,
     pub active_skill: String,
     pub audio_source_mode: AudioSourceMode,
+    /// In Computer Speaker Only mode, send each final speaker sentence to AI without a click.
+    #[serde(default)]
+    pub auto_answer_speaker: bool,
     pub stt_engine: SttEngineMode,
     pub whisper_model: WhisperModelId,
     /// Live API model for the Gemini Live voice engine.
@@ -121,6 +124,7 @@ impl Default for AppSettings {
             coding_language: "cpp".to_string(),
             active_skill: "dsa".to_string(),
             audio_source_mode: AudioSourceMode::Dual,
+            auto_answer_speaker: false,
             stt_engine: SttEngineMode::LocalWhisper,
             whisper_model: WhisperModelId::SmallQ5,
             gemini_live_model: default_gemini_live_model(),
@@ -320,6 +324,7 @@ mod tests {
         other.active_skill = "system_design".to_string();
         other.stealth.opacity = 0.5;
         other.live_watch_enabled = true;
+        other.auto_answer_speaker = true;
         assert!(!base.listener_settings_differ(&other));
     }
 
@@ -517,6 +522,18 @@ mod tests {
 
         let parsed: AppSettings = serde_json::from_value(value).expect("deserialize old settings");
         assert!(parsed.live_captions);
+    }
+
+    #[test]
+    fn speaker_auto_answer_is_off_for_settings_saved_before_it_existed() {
+        let mut value = serde_json::to_value(AppSettings::default()).expect("serialize settings");
+        value
+            .as_object_mut()
+            .expect("settings object")
+            .remove("autoAnswerSpeaker");
+
+        let parsed: AppSettings = serde_json::from_value(value).expect("deserialize old settings");
+        assert!(!parsed.auto_answer_speaker);
     }
 
     #[test]

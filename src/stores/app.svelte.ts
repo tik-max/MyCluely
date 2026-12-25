@@ -39,6 +39,7 @@ export const defaultSettings: AppSettings = {
   codingLanguage: 'cpp',
   activeSkill: 'dsa',
   audioSourceMode: 'dual',
+  autoAnswerSpeaker: false,
   sttEngine: 'local_whisper',
   whisperModel: 'small.q5_0',
   geminiLiveModel: 'gemini-3.5-transcribe-live',
@@ -144,6 +145,9 @@ export function createHudClient() {
     },
     async completeOnboarding(next: AppSettings): Promise<void> {
       return invoke('complete_onboarding', { next });
+    },
+    async dismissOnboarding(): Promise<void> {
+      return invoke('dismiss_onboarding');
     },
     async startListening(): Promise<void> {
       return invoke('start_listening');

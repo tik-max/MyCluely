@@ -32,6 +32,22 @@
     user-select: none;
     cursor: default;
   }
+
+  /* Keep one cursor shape everywhere: buttons, disabled controls, drag areas and text
+     must not switch to pointer, grab, text or blocked cursors. */
+  html *,
+  html *::before,
+  html *::after {
+    cursor: default !important;
+  }
+
+  /* The snip overlay keeps the crosshair so area selection is clear. */
+  html .snipper-overlay,
+  html .snipper-overlay *,
+  html .snipper-overlay *::before,
+  html .snipper-overlay *::after {
+    cursor: crosshair !important;
+  }
 }
 
 .hud-surface {

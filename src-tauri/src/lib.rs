@@ -543,6 +543,30 @@ fn complete_onboarding(
     Ok(())
 }
 
+/// Closes the setup screen without taking settings from the frontend, so a close
+/// before the settings load cannot overwrite the saved file with defaults.
+#[tauri::command]
+fn dismiss_onboarding(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    let final_settings = {
+        let mut guard = state
+            .settings
+            .lock()
+            .map_err(|_| "settings lock poisoned".to_string())?;
+        guard.onboarding_completed = true;
+        guard.clone()
+    };
+    save_settings(&app, &final_settings)?;
+    state.coordinator.set_window_visible(
+        &app,
+        "onboarding",
+        false,
+        false,
+        &final_settings.stealth,
+    )?;
+    let _ = app.emit("hud:settings-updated", &final_settings);
+    Ok(())
+}
+
 #[tauri::command]
 fn start_listening(app: AppHandle, state: State<AppState>) -> Result<(), String> {
     let settings = state
@@ -1965,6 +1989,7 @@ pub fn run() {
             set_input_focus_unlock,
             begin_window_drag,
             complete_onboarding,
+            dismiss_onboarding,
             start_listening,
             stop_listening,
             create_chat_session,

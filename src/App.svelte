@@ -751,5 +751,6 @@
     onVerifyKey={(provider, key) => hud.verifyProviderKey(provider, key)}
     onOpenUrl={(url) => void hud.openExternalUrl(url)}
     onFinish={(next) => void hud.completeOnboarding(next)}
+    onDismiss={() => void hud.dismissOnboarding()}
   />
 {/if}

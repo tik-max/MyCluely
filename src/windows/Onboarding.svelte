@@ -16,6 +16,7 @@
     Shield,
     Sparkles,
     Star,
+    X,
   } from 'lucide-svelte';
   import { handleDragRegionMouseDown } from '../lib/drag';
   import { clonePlain } from '../lib/clone';
@@ -37,6 +38,7 @@
     onVerifyKey?: (provider: LlmProviderId, key?: string) => Promise<string>;
     onOpenUrl?: (url: string) => void;
     onFinish: (next: AppSettings) => void;
+    onDismiss?: () => void;
   }
 
   let {
@@ -54,6 +56,7 @@
     onVerifyKey,
     onOpenUrl,
     onFinish,
+    onDismiss,
   }: Props = $props();
   const osLabels = $derived(getOsLabels(platformOs));
 
@@ -186,7 +189,24 @@
     draft.onboardingCompleted = true;
     onFinish(clonePlain(draft));
   }
+
+  function dismiss() {
+    if (onDismiss) {
+      onDismiss();
+    } else {
+      finish();
+    }
+  }
 </script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      dismiss();
+    }
+  }}
+/>
 
 <div class="w-full h-full p-2">
   <div
@@ -213,13 +233,24 @@
             <GripHorizontal class="w-3.5 h-3.5 text-slate-500" />
             <span>@OpenCluely V2</span>
           </div>
-          <button
-            type="button"
-            onclick={skipIntroLoader}
-            class="text-[11px] font-medium text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
-          >
-            Skip →
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick={skipIntroLoader}
+              class="text-[11px] font-medium text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Skip →
+            </button>
+            <button
+              type="button"
+              onclick={dismiss}
+              aria-label="Close setup"
+              title="Close setup (Esc)"
+              class="inline-flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <X class="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         <div class="flex flex-col items-center justify-center text-center space-y-5 my-auto">
@@ -338,6 +369,15 @@
                   <span>{item.label}</span>
                 </button>
               {/each}
+              <button
+                type="button"
+                onclick={dismiss}
+                aria-label="Close setup"
+                title="Close setup (Esc)"
+                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X class="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 

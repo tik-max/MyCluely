@@ -695,6 +695,40 @@
             {/if}
           </div>
 
+          <div class="space-y-1.5 {draft.audioSourceMode === 'loopback' ? '' : 'opacity-60'}">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-1.5 font-medium">
+                  <span>Auto-Answer Speaker Audio</span>
+                  <button type="button" onclick={() => toggleInfo('autoAnswerSpeaker')} class="text-slate-400 hover:text-emerald-300 cursor-pointer" title="What does this do?">
+                    <Info class="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div class="text-[11px] text-slate-400">Send each finished speaker sentence to AI without clicking Answer</div>
+              </div>
+              <input
+                type="checkbox"
+                aria-label="Auto-Answer Speaker Audio"
+                checked={draft.autoAnswerSpeaker}
+                disabled={draft.audioSourceMode !== 'loopback'}
+                onchange={(e) => {
+                  const next = clonePlain(draft);
+                  next.autoAnswerSpeaker = e.currentTarget.checked;
+                  commit(next);
+                }}
+                class="accent-emerald-400 cursor-pointer disabled:cursor-not-allowed"
+              />
+            </div>
+            {#if draft.audioSourceMode !== 'loopback'}
+              <p class="text-[10px] text-slate-400">Available only in Computer Speaker Only mode. Microphone capture stays off.</p>
+            {/if}
+            {#if openInfoKey === 'autoAnswerSpeaker'}
+              <p class="text-[10px] text-emerald-200/90 bg-emerald-500/10 rounded-lg px-2.5 py-1.5">
+                On: when Sound Input Source is Computer Speaker Only, each speaker sentence that ends goes to AI right away. The Answer button is not needed. The microphone stays off. This uses your Pause Wait Time to decide when a sentence ends, and needs a ready AI route in AI Models.
+              </p>
+            {/if}
+          </div>
+
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-4">
               <div>
