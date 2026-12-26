@@ -23,7 +23,7 @@ describe('SnipperOverlay consecutive captures', () => {
     flushSync();
 
     const doDrag = (x1: number, y1: number, x2: number, y2: number) => {
-      const box = target.querySelector('.cursor-crosshair') as HTMLDivElement;
+      const box = target.querySelector('.snipper-overlay') as HTMLDivElement;
       expect(box).not.toBeNull();
       box.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: x1, clientY: y1, bubbles: true }));
       box.dispatchEvent(new PointerEvent('pointermove', { clientX: x2, clientY: y2, bubbles: true }));
@@ -33,7 +33,7 @@ describe('SnipperOverlay consecutive captures', () => {
 
     doDrag(10, 10, 210, 160);
     expect(onConfirmRegion).toHaveBeenCalledTimes(1);
-    expect(target.querySelector('.cursor-crosshair')).toBeNull();
+    expect(target.querySelector('.snipper-overlay')).toBeNull();
 
     state.tick = 1;
     flushSync();
