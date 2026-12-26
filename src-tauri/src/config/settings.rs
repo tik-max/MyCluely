@@ -527,10 +527,11 @@ mod tests {
     #[test]
     fn speaker_auto_answer_is_off_for_settings_saved_before_it_existed() {
         let mut value = serde_json::to_value(AppSettings::default()).expect("serialize settings");
-        value
+        let removed = value
             .as_object_mut()
             .expect("settings object")
             .remove("autoAnswerSpeaker");
+        assert!(removed.is_some());
 
         let parsed: AppSettings = serde_json::from_value(value).expect("deserialize old settings");
         assert!(!parsed.auto_answer_speaker);
