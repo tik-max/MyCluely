@@ -153,157 +153,8 @@ jobs:
           path: release-artifacts-windows/*
           retention-days: 30
 
-  build-macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-latest
-            arch: aarch64
-            target: aarch64-apple-darwin
-            suffix: aarch64
-            platform_key: darwin-aarch64
-          - runner: macos-15-intel
-            arch: x86_64
-            target: x86_64-apple-darwin
-            suffix: x64
-            platform_key: darwin-x86_64
-    runs-on: ${{ matrix.runner }}
-    env:
-      MACOSX_DEPLOYMENT_TARGET: '13.0'
-      CMAKE_OSX_DEPLOYMENT_TARGET: '13.0'
-      CI: 'true'
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Select Xcode 26+ SDK (required by ScreenCaptureKit Swift bridge)
-        shell: bash
-        run: |
-          XCODE_DEV="$(ls -d /Applications/Xcode_26*.app/Contents/Developer 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ -n "$XCODE_DEV" ]; then
-            echo "Selecting $XCODE_DEV"
-            sudo xcode-select -s "$XCODE_DEV"
-          fi
-          xcodebuild -version || true
-          xcrun --show-sdk-version || true
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-          targets: ${{ matrix.target }}
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-          shared-key: macos-${{ matrix.arch }}-v1
-
-      - name: Determine release version
-        shell: bash
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            VER="${GITHUB_REF_NAME#v}"
-          else
-            VER="$(node -p "require('./package.json').version")"
-          fi
-          echo "VERSION=$VER" >> "$GITHUB_ENV"
-
-      - name: Sync version across manifests
-        shell: bash
-        run: |
-          node -e "
-            const fs = require('fs');
-            const v = process.env.VERSION;
-            for (const p of ['package.json', 'src-tauri/tauri.conf.json']) {
-              const j = JSON.parse(fs.readFileSync(p, 'utf8'));
-              j.version = v;
-              fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
-            }
-            const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
-            lock.version = v;
-            if (lock.packages && lock.packages['']) lock.packages[''].version = v;
-            fs.writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\n');
-            let cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8');
-            cargo = cargo.replace(/^version\s*=\s*\"[^\"]*\"/m, 'version = \"' + v + '\"');
-            fs.writeFileSync('src-tauri/Cargo.toml', cargo);
-          "
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Svelte check & tests
-        run: |
-          npm run check
-          npm test
-
-      - name: Cargo format check
-        working-directory: src-tauri
-        run: cargo fmt --all --check
-
-      - name: Cargo clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: Cargo tests
-        working-directory: src-tauri
-        run: cargo test --locked
-
-      - name: Build Tauri macOS bundle & updater archive
-        shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
-            npx tauri build --bundles app,dmg --target "${{ matrix.target }}"
-          else
-            npx tauri build --bundles app,dmg --target "${{ matrix.target }}" -c '{"bundle":{"createUpdaterArtifacts":false}}'
-          fi
-
-      - name: Collect macOS DMG, updater archive & SHA-256 checksums
-        shell: bash
-        run: |
-          BUNDLE_DIR="src-tauri/target/${{ matrix.target }}/release/bundle"
-          if [ ! -d "$BUNDLE_DIR" ]; then
-            BUNDLE_DIR="src-tauri/target/release/bundle"
-          fi
-          STAGING="release-artifacts-macos-${{ matrix.suffix }}"
-          mkdir -p "$STAGING"
-
-          DMG_PATH="$(find "$BUNDLE_DIR/dmg" -maxdepth 1 -name '*.dmg' -print -quit)"
-          if [ -z "$DMG_PATH" ]; then
-            echo "No .dmg found in $BUNDLE_DIR/dmg" >&2
-            exit 1
-          fi
-          DMG_NAME="$(basename "$DMG_PATH")"
-          cp "$DMG_PATH" "$STAGING/$DMG_NAME"
-          shasum -a 256 "$STAGING/$DMG_NAME" | awk -v name="$DMG_NAME" '{print tolower($1) "  " name}' > "$STAGING/SHA256SUMS.macos-${{ matrix.suffix }}.txt"
-
-          TAR_PATH="$BUNDLE_DIR/macos/OpenCluely.app.tar.gz"
-          TAR_OUT="OpenCluely_${VERSION}_${{ matrix.suffix }}.app.tar.gz"
-          if [ -f "$TAR_PATH" ]; then
-            cp "$TAR_PATH" "$STAGING/$TAR_OUT"
-            shasum -a 256 "$STAGING/$TAR_OUT" | awk -v name="$TAR_OUT" '{print tolower($1) "  " name}' >> "$STAGING/SHA256SUMS.macos-${{ matrix.suffix }}.txt"
-          fi
-
-          SIG_PATH="$BUNDLE_DIR/macos/OpenCluely.app.tar.gz.sig"
-          if [ -f "$SIG_PATH" ]; then
-            cp "$SIG_PATH" "$STAGING/${TAR_OUT}.sig"
-          fi
-
-      - name: Upload macOS build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: opencluely-v2-macos-${{ matrix.suffix }}
-          path: release-artifacts-macos-${{ matrix.suffix }}/*
-          retention-days: 30
-
   publish-release:
-    needs: [build-windows, build-macos]
+    needs: [build-windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -339,10 +190,6 @@ jobs:
           }
 
           $exe = Get-ChildItem $staging -Filter "*.exe" | Select-Object -First 1
-          $armDmg = Get-ChildItem $staging -Filter "*_aarch64.dmg" | Select-Object -First 1
-          $x64Dmg = Get-ChildItem $staging -Filter "*_x64.dmg" | Select-Object -First 1
-          $armTar = Get-ChildItem $staging -Filter "*_aarch64.app.tar.gz" | Select-Object -First 1
-          $x64Tar = Get-ChildItem $staging -Filter "*_x64.app.tar.gz" | Select-Object -First 1
 
           $prev = git describe --tags --abbrev=0 HEAD~1 2>$null
           if ($prev) {
@@ -389,21 +236,16 @@ jobs:
             "### Quick Install"
             ""
             "- **Windows (CMD / PowerShell):** ``powershell -NoProfile -Command `"irm https://opencluely.techycsr.dev/install-win.ps1 | iex`"``"
-            "- **macOS (Terminal, Apple Silicon & Intel):** ``curl -fsSL https://opencluely.techycsr.dev/install-mac.sh | bash``"
             ""
             "### Downloads"
           )
           if ($exe) { $lines += "- Windows x64: ``$($exe.Name)``" }
-          if ($armDmg) { $lines += "- macOS Apple Silicon (M1-M4): ``$($armDmg.Name)``" }
-          if ($x64Dmg) { $lines += "- macOS Intel (x86_64): ``$($x64Dmg.Name)``" }
           $lines += @(
             ""
             "<details>"
             "<summary>Manual install troubleshooting (if needed)</summary>"
             ""
             "- **Windows SmartScreen:** Click **More info -> Run anyway**."
-            "- **macOS manual .dmg:** Drag **OpenCluely.app** to **Applications**; if blocked, run ``xattr -cr /Applications/OpenCluely.app``."
-            "- **macOS permissions:** Allow **Screen & System Audio Recording** and **Microphone** in Onboarding (plus **Accessibility** for Auto-Type)."
             ""
             "</details>"
             ""
@@ -424,18 +266,6 @@ jobs:
             $platforms["windows-x86_64"] = @{
               signature = (Get-Content "$($exe.FullName).sig" -Raw).Trim()
               url       = "https://github.com/TechyCSR/OpenCluely/releases/download/$tag/$($exe.Name)"
-            }
-          }
-          if ($armTar -and (Test-Path "$($armTar.FullName).sig")) {
-            $platforms["darwin-aarch64"] = @{
-              signature = (Get-Content "$($armTar.FullName).sig" -Raw).Trim()
-              url       = "https://github.com/TechyCSR/OpenCluely/releases/download/$tag/$($armTar.Name)"
-            }
-          }
-          if ($x64Tar -and (Test-Path "$($x64Tar.FullName).sig")) {
-            $platforms["darwin-x86_64"] = @{
-              signature = (Get-Content "$($x64Tar.FullName).sig" -Raw).Trim()
-              url       = "https://github.com/TechyCSR/OpenCluely/releases/download/$tag/$($x64Tar.Name)"
             }
           }
 
